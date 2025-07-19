@@ -1,0 +1,49 @@
+import React, { createContext, useContext, useState, ReactNode } from 'react';
+
+// Tipos para los datos de cada modal
+interface ModalImprimirState {
+  open: boolean;
+  data?: any; // Puedes tipar según tus necesidades
+}
+
+interface ModalAgregarEventoState {
+  open: boolean;
+  data?: any; // Puedes tipar según tus necesidades
+}
+
+interface UIContextType {
+  modalImprimir: ModalImprimirState;
+  setModalImprimir: React.Dispatch<React.SetStateAction<ModalImprimirState>>;
+  modalAgregarEvento: ModalAgregarEventoState;
+  setModalAgregarEvento: React.Dispatch<React.SetStateAction<ModalAgregarEventoState>>;
+  // Puedes agregar más modals aquí
+}
+
+const UIContext = createContext<UIContextType | undefined>(undefined);
+
+export const UIProvider = ({ children }: { children: ReactNode }) => {
+  // Estado global para el modal de impresión de etiquetas
+  const [modalImprimir, setModalImprimir] = useState<ModalImprimirState>({ open: false });
+  // Estado global para el modal de agregar evento
+  const [modalAgregarEvento, setModalAgregarEvento] = useState<ModalAgregarEventoState>({ open: false });
+
+  // Puedes agregar más estados de modals aquí
+
+  return (
+    <UIContext.Provider value={{
+      modalImprimir, setModalImprimir,
+      modalAgregarEvento, setModalAgregarEvento,
+      // ...otros modals
+    }}>
+      {children}
+    </UIContext.Provider>
+  );
+};
+
+export const useUI = () => {
+  const context = useContext(UIContext);
+  if (!context) {
+    throw new Error('useUI must be used within a UIProvider');
+  }
+  return context;
+}; 

@@ -5,6 +5,7 @@ import { eventosService, palletsService } from '../lib/supabase'
 import ModalImprimirEtiquetas from './ModalImprimirEtiquetas'
 import VistaPreviewEtiquetas from './VistaPreviewEtiquetas'
 import { generarHTMLEtiquetas } from '../lib/qrUtils'
+import { useUI } from '../context/UIContext';
 
 interface DetallePalletProps {
   codigoPallet: string
@@ -46,8 +47,8 @@ export default function DetallePallet({
   const [eventos, setEventos] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [loadingEventos, setLoadingEventos] = useState(true)
-  const [mostrarModalImprimir, setMostrarModalImprimir] = useState(false)
-  const [mostrarVistaRapida, setMostrarVistaRapida] = useState(false)
+  const { modalImprimir, setModalImprimir } = useUI();
+  const [mostrarVistaRapida, setMostrarVistaRapida] = useState(false); // Mantener local solo la vista rápida, pero podrías migrar también si lo deseas
 
   // Cargar información del pallet
   useEffect(() => {
@@ -449,17 +450,23 @@ export default function DetallePallet({
       />
 
       {/* Modal de impresión */}
-      {mostrarModalImprimir && (
+      {modalImprimir.open && (
         <ModalImprimirEtiquetas
-          isOpen={mostrarModalImprimir}
-          onClose={() => setMostrarModalImprimir(false)}
+          isOpen={modalImprimir.open}
+          onClose={() => setModalImprimir({ open: false, data: null })}
         />
       )}
 
       {/* Vista previa de etiquetas */}
       {mostrarVistaRapida && pallet && (
         <VistaPreviewEtiquetas
-          entidades={[{ ...pallet, id: pallet.codigo_pallet, tipo: 'pallet' as const }]}
+          entidades={[{
+            ...pallet,
+            id: pallet.codigo_pallet,
+            tipo: 'pallet' as const,
+            cultivos: pallet.lote_padre?.cultivo || 'N/A',
+            variedades: pallet.lote_padre?.variedad || 'N/A'
+          }]}
           qrDataStrings={[pallet.codigo_pallet || '']}
           config={{ 
             formato: 'qr_texto' as const,
@@ -469,7 +476,13 @@ export default function DetallePallet({
           }}
           onClose={() => setMostrarVistaRapida(false)}
           onImprimir={() => {
-            const entidadPallet = { ...pallet, id: pallet.codigo_pallet, tipo: 'pallet' as const }
+            const entidadPallet = {
+              ...pallet,
+              id: pallet.codigo_pallet,
+              tipo: 'pallet' as const,
+              cultivos: pallet.lote_padre?.cultivo || 'N/A',
+              variedades: pallet.lote_padre?.variedad || 'N/A'
+            }
             const html = generarHTMLEtiquetas(
               [entidadPallet], 
               { 

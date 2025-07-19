@@ -5,6 +5,7 @@ import TrazabilidadTimeline from './TrazabilidadTimeline'
 import ModalImprimirEtiquetas from './ModalImprimirEtiquetas'
 import VistaPreviewEtiquetas from './VistaPreviewEtiquetas'
 import { generarHTMLEtiquetas } from '../lib/qrUtils'
+import { useUI } from '../context/UIContext';
 
 // Types
 interface DetallesLoteProps {
@@ -22,8 +23,8 @@ export default function DetallesLote({ lote, onClose }: DetallesLoteProps) {
   const [loading, setLoading] = useState(false)
   const [pallets, setPallets] = useState<any[]>([])
   const [loadingPallets, setLoadingPallets] = useState(false)
-  const [mostrarModalImprimir, setMostrarModalImprimir] = useState(false)
   const [mostrarVistaRapida, setMostrarVistaRapida] = useState(false)
+  const { modalImprimir, setModalImprimir } = useUI();
 
   // DEBUG: Log del lote al abrir el modal
   console.log('--- RENDER DetallesLote ---', {
@@ -431,10 +432,10 @@ export default function DetallesLote({ lote, onClose }: DetallesLoteProps) {
       </div>
 
       {/* Modal de impresión */}
-      {mostrarModalImprimir && (
+      {modalImprimir.open && (
         <ModalImprimirEtiquetas
-          isOpen={mostrarModalImprimir}
-          onClose={() => setMostrarModalImprimir(false)}
+          isOpen={modalImprimir.open}
+          onClose={() => setModalImprimir({ open: false, data: null })}
         />
       )}
 
