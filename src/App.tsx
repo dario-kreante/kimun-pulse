@@ -63,6 +63,7 @@ import ModalAgregarEvento from './components/ModalAgregarEvento';
 import VistaPreviewEtiquetas from './components/VistaPreviewEtiquetas';
 import { generarHTMLEtiquetas } from './lib/qrUtils';
 import { useUI } from './context/UIContext';
+import KimiWidget from './components/KimiWidget'
 
 // Tipos para las vistas de la aplicación
 
@@ -2121,6 +2122,9 @@ export default function App() {
           onAddEventClick={loteSeleccionado ? () => setMostrarModalEvento(true) : undefined}
         />
       )}
+
+      {/* Kimi Assistant Widget */}
+      <KimiWidget />
     </div>
   )
 }
