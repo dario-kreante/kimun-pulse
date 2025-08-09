@@ -6,9 +6,31 @@ interface ModalImprimirState {
   data?: any; // Puedes tipar según tus necesidades
 }
 
+// Estado robusto para el modal de agregar evento
+export interface ModalAgregarEventoFormData {
+  tipoEventoSeleccionado?: string;
+  descripcion?: string;
+  step?: 'seleccionar' | 'describir' | 'datos_sag' | 'confirmar';
+  datosEspecificosSAG?: any;
+  formularioSAGValido?: boolean;
+  progresoModal?: any;
+  loadingProgreso?: boolean;
+  eventosValidosModal?: any;
+  loadingEventosValidos?: boolean;
+  isPostPaletizado?: boolean;
+  modoEvento?: 'lote' | 'pallet';
+  codigoPallet?: string;
+  loading?: boolean;
+  validacion?: any;
+}
+
 interface ModalAgregarEventoState {
   open: boolean;
-  data?: any; // Puedes tipar según tus necesidades
+  loteId?: string;
+  loteActual?: any;
+  formData?: ModalAgregarEventoFormData;
+  eventoParaPallet?: { codigo: string; tipoEvento: string } | null;
+  mostrarModalConfirmacion?: boolean;
 }
 
 interface UIContextType {

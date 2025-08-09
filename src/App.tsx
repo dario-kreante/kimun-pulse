@@ -53,6 +53,7 @@ import ModalHistorialLote from './components/ModalHistorialLote';
 import FloatingActionButton from './components/FloatingActionButton';
 import FormularioEventoEspecifico from './components/formularios/FormularioEventoEspecifico';
 import ReportesProductivos from './components/ReportesProductivos';
+import ReportesInventario from './components/ReportesInventario';
 import GeneradorLotesDemo from './components/GeneradorLotesDemo';
 import ModalGestionCamaras from './components/ModalGestionCamaras';
 import GestionCamaras from './components/GestionCamaras'
@@ -61,6 +62,7 @@ import ResumenCamaras from './components/ResumenCamaras';
 import ModalAgregarEvento from './components/ModalAgregarEvento';
 import VistaPreviewEtiquetas from './components/VistaPreviewEtiquetas';
 import { generarHTMLEtiquetas } from './lib/qrUtils';
+import { useUI } from './context/UIContext';
 
 // Tipos para las vistas de la aplicación
 
@@ -98,6 +100,8 @@ export default function App() {
   // Estado para pallets (usado en VistaDetalleLote)
   const [pallets, setPallets] = useState<any[]>([])
   const [palletsLoading, setPalletsLoading] = useState(false)
+
+  const { setModalAgregarEvento } = useUI();
 
   // Función para obtener el siguiente paso sugerido para un pallet
   const getSiguientePasoPallet = (pallet: any) => {
@@ -441,6 +445,12 @@ export default function App() {
     const estadosUnicos = Array.from(new Set(lotes.map(l => l.estado).filter(Boolean)))
     const cultivosUnicos = Array.from(new Set(lotes.map(l => l.cultivo).filter(Boolean)))
 
+    // Agregar función auxiliar antes del return de VistaLotes
+    const puedeRegistrarEvento = (lote: any) => {
+      const estadosFinales = ['Paletizado', 'En Cámara', 'Listo Despacho', 'Despachado'];
+      return !estadosFinales.includes(lote.estado) && lote.ultimo_evento !== 'Paletizado';
+    };
+
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-between">
@@ -680,16 +690,23 @@ export default function App() {
                   <Eye className="h-4 w-4" />
                   <span>Ver Detalle</span>
                 </button>
-                <button
-                  onClick={() => {
-                    setLoteSeleccionado(lote.id || '')
-                    setMostrarModalEvento(true)
-                  }}
-                  className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg text-sm transition-colors flex items-center justify-center space-x-2"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>Evento</span>
-                </button>
+                {puedeRegistrarEvento(lote) && (
+                  <button
+                    onClick={() => {
+                      setLoteSeleccionado(lote.id || '');
+                      setModalAgregarEvento({
+                        open: true,
+                        loteId: lote.id || '',
+                        loteActual: lote,
+                        formData: {}
+                      });
+                    }}
+                    className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg text-sm transition-colors flex items-center justify-center space-x-2"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>Evento</span>
+                  </button>
+                )}
               </div>
             </div>
           ))
@@ -850,7 +867,15 @@ export default function App() {
               </div>
               <div className="flex flex-col space-y-2">
                 <button
-                  onClick={() => setMostrarModalEvento(true)}
+                  onClick={() => setModalAgregarEvento({
+                    open: true,
+                    loteId: lote.id || '',
+                    loteActual: lote,
+                    formData: {
+                      tipoEventoSeleccionado: eventosValidos.siguiente_sugerido.tipo || '',
+                      step: 'describir'
+                    }
+                  })}
                   className="bg-cultivo-600 hover:bg-cultivo-700 text-white px-6 py-3 rounded-lg transition-colors flex items-center space-x-2 font-medium"
                 >
                   <CheckCircle className="h-5 w-5" />
@@ -858,8 +883,13 @@ export default function App() {
                 </button>
                 <div className="text-center">
                 <button
-                  onClick={() => setMostrarModalEvento(true)}
-                    className="text-sm text-gray-500 hover:text-gray-700 underline transition-colors"
+                  onClick={() => setModalAgregarEvento({
+                    open: true,
+                    loteId: lote.id || '',
+                    loteActual: lote,
+                    formData: {}
+                  })}
+                  className="text-sm text-gray-500 hover:text-gray-700 underline transition-colors"
                 >
                     ¿Necesitas registrar un evento diferente?
                 </button>
@@ -1111,14 +1141,20 @@ export default function App() {
                                 {getSiguientePasoPallet(pallet) ? (
                                   <button
                                     onClick={(e) => {
-                                      e.stopPropagation()
-                                      // Configurar el modal para eventos de pallet
-                                      setPalletSeleccionado(pallet.codigo_pallet)
-                                      setEventoParaPallet({
-                                        codigo: pallet.codigo_pallet,
-                                        tipoEvento: getSiguientePasoPallet(pallet) || ''
-                                      })
-                                      setMostrarModalEvento(true)
+                                      e.stopPropagation();
+                                      setModalAgregarEvento({
+                                        open: true,
+                                        loteId: lote.id || '',
+                                        loteActual: lote,
+                                        formData: {
+                                          tipoEventoSeleccionado: getSiguientePasoPallet(pallet) || '',
+                                          step: 'describir'
+                                        },
+                                        eventoParaPallet: {
+                                          codigo: pallet.codigo_pallet,
+                                          tipoEvento: getSiguientePasoPallet(pallet) || ''
+                                        }
+                                      });
                                     }}
                                     className="w-full bg-cultivo-600 hover:bg-cultivo-700 text-white px-4 py-3 rounded-lg text-sm font-medium transition-colors flex items-center justify-center space-x-2 shadow-sm"
                                   >
@@ -1338,15 +1374,17 @@ export default function App() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold text-gray-900">Análisis Productivo</h2>
-          <p className="text-gray-600">Reportes y métricas de rendimiento operativo</p>
+          <p className="text-gray-600">Reportes y métricas de rendimiento e inventario</p>
         </div>
-        <button 
-          onClick={() => setMostrarReportesInventario(true)}
-          className="bg-cultivo-600 hover:bg-cultivo-700 text-white px-4 py-2 rounded-lg transition-colors flex items-center space-x-2"
-        >
-          <BarChart3 className="h-4 w-4" />
-          <span>Ver Análisis</span>
-        </button>
+        <div className="flex gap-2">
+          <button 
+            onClick={() => setMostrarReportesInventario(true)}
+            className="bg-cultivo-600 hover:bg-cultivo-700 text-white px-4 py-2 rounded-lg transition-colors flex items-center space-x-2"
+          >
+            <BarChart3 className="h-4 w-4" />
+            <span>Inventario de Cámaras</span>
+          </button>
+        </div>
       </div>
 
       {/* Métricas rápidas */}
@@ -1445,7 +1483,7 @@ export default function App() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold text-gray-900">Gestión de Cámaras Frigoríficas</h2>
-          <p className="text-gray-600">Monitoreo en tiempo real de temperatura y humedad</p>
+          <p className="text-gray-600">Monitoreo en tiempo real de temperatura, humedad e inventario de pallets</p>
         </div>
       </div>
 
@@ -1984,16 +2022,7 @@ export default function App() {
 
       {/* Modal para agregar evento */}
       <ModalAgregarEvento
-        isOpen={mostrarModalEvento}
-        loteId={loteSeleccionado || ''}
-        onClose={() => {
-          setMostrarModalEvento(false)
-          setEventoParaPallet(null)
-        }}
         onEventoAgregado={manejarEventoAgregado}
-        eventosValidosData={eventosValidos}
-        loteActual={lotes.find(l => l.id === loteSeleccionado)}
-        eventoParaPallet={eventoParaPallet}
       />
 
       {/* Modal para escanear QR */}
@@ -2061,11 +2090,11 @@ export default function App() {
       )}
 
       {/* Modal para reportes de inventario */}
-              {mostrarReportesInventario && (
-          <ReportesProductivos
-            onClose={() => setMostrarReportesInventario(false)}
-          />
-        )}
+      {mostrarReportesInventario && (
+        <ReportesInventario
+          onClose={() => setMostrarReportesInventario(false)}
+        />
+      )}
 
       {/* Modal para generar lotes de demo */}
       {mostrarGeneradorDemo && (

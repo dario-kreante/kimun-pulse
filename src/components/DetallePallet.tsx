@@ -48,6 +48,7 @@ export default function DetallePallet({
   const [loading, setLoading] = useState(true)
   const [loadingEventos, setLoadingEventos] = useState(true)
   const { modalImprimir, setModalImprimir } = useUI();
+  const { setModalAgregarEvento } = useUI();
   const [mostrarVistaRapida, setMostrarVistaRapida] = useState(false); // Mantener local solo la vista rápida, pero podrías migrar también si lo deseas
 
   // Cargar información del pallet
@@ -127,13 +128,16 @@ export default function DetallePallet({
     )
   }
 
-  // Manejar agregar evento
+  // Reemplazar handleAgregarEvento para abrir el modal global
   const handleAgregarEvento = () => {
-    const siguientePaso = getSiguientePaso()
-    if (siguientePaso && onAgregarEvento) {
-      onAgregarEvento(codigoPallet, siguientePaso)
-    }
-  }
+    setModalAgregarEvento({
+      open: true,
+      loteId: pallet?.lote_padre?.codigo_lote || '',
+      loteActual: pallet?.lote_padre || {},
+      formData: {},
+      eventoParaPallet: { codigo: pallet?.codigo_pallet || '', tipoEvento: 'personalizado' },
+    });
+  };
 
   if (loading) {
     return (

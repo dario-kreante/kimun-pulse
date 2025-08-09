@@ -1,17 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import { 
-  Thermometer, 
-  Droplet, 
-  AlertCircle, 
-  Clock,
-  Eye,
-  Settings,
-  RefreshCw,
-  CheckCircle,
-  XCircle,
-  TrendingUp,
-  TrendingDown
-} from 'lucide-react'
+import { Thermometer, Droplet, AlertCircle, Clock, Eye, Settings, RefreshCw, CheckCircle, XCircle, TrendingUp, TrendingDown, Package } from 'lucide-react'
+import inventarioService from '../services/inventarioService'
+import type { InventarioCamara } from '../types/inventario'
 
 interface CamaraStatus {
   id: string
@@ -26,7 +16,7 @@ interface CamaraStatus {
   capacidad_utilizada_kg: number
   ultimo_control: string
   alertas_activas: number
-  lotes_almacenados: number
+  pallets_almacenados: number
 }
 
 interface AlertaCamara {
@@ -43,7 +33,9 @@ export default function GestionCamarasVista() {
   const [loading, setLoading] = useState(true)
   const [camaras, setCamaras] = useState<CamaraStatus[]>([])
   const [alertas, setAlertas] = useState<AlertaCamara[]>([])
-  const [vistaActual, setVistaActual] = useState<'general' | 'detalle' | 'alertas'>('general')
+  const [vistaActual, setVistaActual] = useState<'general' | 'detalle' | 'alertas'>('detalle')
+  const [inventarios, setInventarios] = useState<Record<string, InventarioCamara>>({})
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
 
   const cargarDatos = useCallback(async () => {
     setLoading(true)
@@ -67,56 +59,48 @@ export default function GestionCamarasVista() {
   }, [cargarDatos])
 
   const cargarEstadoCamaras = async () => {
-    // Simulamos datos de cámaras ya que no tenemos tabla específica
-    const camarasDemo: CamaraStatus[] = [
-      {
-        id: 'CAM-001',
-        nombre: 'Cámara Central A',
-        ubicacion: 'Edificio Principal - Sector Norte',
-        temperatura_actual: -0.5,
-        temperatura_objetivo: 0.0,
-        humedad_actual: 90.2,
-        humedad_objetivo: 90.0,
-        estado_operativo: 'activa',
-        capacidad_total_kg: 50000,
-        capacidad_utilizada_kg: 32450,
-        ultimo_control: new Date(Date.now() - 15 * 60 * 1000).toISOString(),
-        alertas_activas: 0,
-        lotes_almacenados: 8
-      },
-      {
-        id: 'CAM-002',
-        nombre: 'Cámara Central B',
-        ubicacion: 'Edificio Principal - Sector Sur',
-        temperatura_actual: 1.2,
-        temperatura_objetivo: 0.0,
-        humedad_actual: 87.8,
-        humedad_objetivo: 90.0,
-        estado_operativo: 'activa',
-        capacidad_total_kg: 50000,
-        capacidad_utilizada_kg: 41200,
-        ultimo_control: new Date(Date.now() - 8 * 60 * 1000).toISOString(),
-        alertas_activas: 2,
-        lotes_almacenados: 12
-      },
-      {
-        id: 'CAM-003',
-        nombre: 'Cámara Anexo',
-        ubicacion: 'Edificio Anexo',
-        temperatura_actual: -0.1,
-        temperatura_objetivo: 0.0,
-        humedad_actual: 91.5,
-        humedad_objetivo: 90.0,
-        estado_operativo: 'activa',
-        capacidad_total_kg: 30000,
-        capacidad_utilizada_kg: 18750,
-        ultimo_control: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
-        alertas_activas: 1,
-        lotes_almacenados: 5
+    const camarasBase = await inventarioService.obtenerCamaras()
+    const inventariosMap: Record<string, InventarioCamara> = {}
+    const estados: CamaraStatus[] = []
+    for (const cam of camarasBase) {
+      try {
+        const inv = await inventarioService.obtenerInventarioCamara(cam.id)
+        inventariosMap[cam.id] = inv
+        estados.push({
+          id: cam.id,
+          nombre: cam.nombre,
+          ubicacion: cam.ubicacion,
+          temperatura_actual: inv.temperatura_actual,
+          temperatura_objetivo: cam.temperatura_operacion_min,
+          humedad_actual: inv.humedad_actual,
+          humedad_objetivo: cam.humedad_optima_porcentaje,
+          estado_operativo: cam.estado_operativo === 'fuera_servicio' ? 'inactiva' : (cam.estado_operativo as any),
+          capacidad_total_kg: cam.capacidad_maxima_kg,
+          capacidad_utilizada_kg: Math.round(inv.peso_total_actual_kg),
+          ultimo_control: inv.fecha_actualizacion,
+          alertas_activas: inv.alertas_activas?.length || 0,
+          pallets_almacenados: inv.pallets_almacenados?.length || 0
+        })
+      } catch (e) {
+        estados.push({
+          id: cam.id,
+          nombre: cam.nombre,
+          ubicacion: cam.ubicacion,
+          temperatura_actual: 0,
+          temperatura_objetivo: cam.temperatura_operacion_min,
+          humedad_actual: cam.humedad_optima_porcentaje,
+          humedad_objetivo: cam.humedad_optima_porcentaje,
+          estado_operativo: cam.estado_operativo === 'fuera_servicio' ? 'inactiva' : (cam.estado_operativo as any),
+          capacidad_total_kg: cam.capacidad_maxima_kg,
+          capacidad_utilizada_kg: 0,
+          ultimo_control: new Date().toISOString(),
+          alertas_activas: 0,
+          pallets_almacenados: 0
+        })
       }
-    ]
-
-    setCamaras(camarasDemo)
+    }
+    setInventarios(inventariosMap)
+    setCamaras(estados)
   }
 
   const cargarAlertas = async () => {
@@ -192,6 +176,21 @@ export default function GestionCamarasVista() {
     } else {
       return <TrendingDown className="w-4 h-4 text-blue-500" />
     }
+  }
+
+  const renderEstadoPallet = (estado?: string | null) => {
+    const e = (estado || '').toLowerCase()
+    const label = e ? e.replace(/_/g, ' ') : 'sin estado'
+    const clase =
+      e === 'completo' ? 'bg-green-100 text-green-800' :
+      e === 'en_camara' ? 'bg-blue-100 text-blue-800' :
+      e === 'en_transito' ? 'bg-orange-100 text-orange-800' :
+      e === 'entregado' || e === 'despachado' ? 'bg-gray-100 text-gray-800' :
+      e === 'en_construccion' ? 'bg-yellow-100 text-yellow-800' :
+      'bg-gray-100 text-gray-800'
+    return (
+      <span className={`px-2 py-1 rounded-full text-xs font-medium ${clase}`}>{label}</span>
+    )
   }
 
   if (loading) {
@@ -323,7 +322,7 @@ export default function GestionCamarasVista() {
                   <th className="px-4 py-3 text-center text-sm font-medium text-gray-700">Temperatura</th>
                   <th className="px-4 py-3 text-center text-sm font-medium text-gray-700">Humedad</th>
                   <th className="px-4 py-3 text-center text-sm font-medium text-gray-700">Capacidad</th>
-                  <th className="px-4 py-3 text-center text-sm font-medium text-gray-700">Lotes</th>
+                  <th className="px-4 py-3 text-center text-sm font-medium text-gray-700">Pallets</th>
                   <th className="px-4 py-3 text-center text-sm font-medium text-gray-700">Último Control</th>
                 </tr>
               </thead>
@@ -363,7 +362,16 @@ export default function GestionCamarasVista() {
                         {(camara.capacidad_utilizada_kg / 1000).toFixed(1)}t / {(camara.capacidad_total_kg / 1000).toFixed(1)}t
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-center font-medium">{camara.lotes_almacenados}</td>
+                    <td className="px-4 py-3 text-center font-medium">
+                      <button
+                        className="text-cultivo-600 hover:underline flex items-center justify-center mx-auto"
+                        onClick={() => setExpanded(prev => ({ ...prev, [camara.id]: !prev[camara.id] }))}
+                        title="Ver pallets"
+                      >
+                        <Package className="w-4 h-4 mr-1" />
+                        {camara.pallets_almacenados}
+                      </button>
+                    </td>
                     <td className="px-4 py-3 text-center text-sm text-gray-500">
                       {formatearFecha(camara.ultimo_control)}
                     </td>
@@ -371,6 +379,43 @@ export default function GestionCamarasVista() {
                 ))}
               </tbody>
             </table>
+          </div>
+          <div className="divide-y divide-gray-200">
+            {camaras.map(c => (
+              expanded[c.id] && (
+                <div key={`detalle-${c.id}`} className="p-4">
+                  <h4 className="font-semibold text-gray-800 mb-3">{c.nombre} — Pallets ({inventarios[c.id]?.pallets_almacenados.length || 0})</h4>
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full table-auto">
+                      <thead>
+                        <tr className="bg-gray-50">
+                          <th className="px-3 py-2 text-left text-xs font-medium text-gray-700">Pallet</th>
+                          <th className="px-3 py-2 text-left text-xs font-medium text-gray-700">Lote</th>
+                          <th className="px-3 py-2 text-left text-xs font-medium text-gray-700">Peso</th>
+                          <th className="px-3 py-2 text-left text-xs font-medium text-gray-700">Cajas</th>
+                          <th className="px-3 py-2 text-left text-xs font-medium text-gray-700">Días</th>
+                          <th className="px-3 py-2 text-left text-xs font-medium text-gray-700">Temp Obj</th>
+                          <th className="px-3 py-2 text-left text-xs font-medium text-gray-700">Estado</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {inventarios[c.id]?.pallets_almacenados.map(p => (
+                          <tr key={p.pallet_id} className="hover:bg-gray-50">
+                            <td className="px-3 py-2 text-sm font-medium text-gray-900">{p.pallet_id}</td>
+                            <td className="px-3 py-2 text-sm text-gray-700">{p.lote_id}</td>
+                            <td className="px-3 py-2 text-sm text-gray-700">{(p.peso_bruto_kg || 0).toLocaleString()} kg</td>
+                            <td className="px-3 py-2 text-sm text-gray-700">{p.cantidad_cajas}</td>
+                            <td className="px-3 py-2 text-sm text-gray-700">{p.dias_en_camara}</td>
+                            <td className="px-3 py-2 text-sm text-gray-700">{(p.temperatura_objetivo ?? 0).toFixed(1)}°C</td>
+                            <td className="px-3 py-2 text-sm text-gray-700">{renderEstadoPallet(p.estado_pallet)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )
+            ))}
           </div>
         </div>
       )}

@@ -5,7 +5,8 @@ import {
   AlertCircle, 
   TrendingUp, 
   BarChart3,
-  RefreshCw
+  RefreshCw,
+  X
 } from 'lucide-react'
 import inventarioService from '../services/inventarioService'
 import { 
@@ -110,12 +111,29 @@ export default function ReportesInventario({ onClose }: ReportesInventarioProps)
     return colores[nivel] || 'bg-gray-50 border-gray-200 text-gray-800'
   }
 
+  const renderEstadoPallet = (estado?: string | null) => {
+    const e = (estado || '').toLowerCase()
+    const label = e ? e.replace(/_/g, ' ') : 'sin estado'
+    const clase =
+      e === 'completo' ? 'bg-green-100 text-green-800' :
+      e === 'en_camara' ? 'bg-blue-100 text-blue-800' :
+      e === 'en_transito' ? 'bg-orange-100 text-orange-800' :
+      e === 'entregado' || e === 'despachado' ? 'bg-gray-100 text-gray-800' :
+      e === 'en_construccion' ? 'bg-yellow-100 text-yellow-800' :
+      'bg-gray-100 text-gray-800'
+    return (
+      <span className={`px-2 py-1 rounded-full text-xs font-medium ${clase}`}>{label}</span>
+    )
+  }
+
   if (loading) {
     return (
       <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-        <div className="bg-white rounded-lg p-8 flex items-center space-x-4">
-          <RefreshCw className="w-6 h-6 animate-spin text-blue-600" />
-          <span className="text-lg">Generando reportes de inventario...</span>
+        <div className="bg-white rounded-xl max-w-2xl w-full p-8 shadow-xl">
+          <div className="flex items-center space-x-3">
+            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-cultivo-600"></div>
+            <span className="text-gray-700">Generando reportes de inventario...</span>
+          </div>
         </div>
       </div>
     )
@@ -123,56 +141,49 @@ export default function ReportesInventario({ onClose }: ReportesInventarioProps)
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg w-full max-w-7xl max-h-[95vh] overflow-hidden flex flex-col">
-        <div className="p-6 border-b bg-gradient-to-r from-blue-600 to-purple-600 text-white">
-          <div className="flex justify-between items-center">
-            <div>
-              <h2 className="text-2xl font-bold">Reportes de Inventario</h2>
-              <p className="text-blue-100 mt-1">Gestión de inventarios y cámaras frigoríficas</p>
+      <div className="bg-white rounded-xl w-full max-w-6xl max-h-[90vh] overflow-hidden shadow-xl">
+        {/* Header consistente con sistema */}
+        <div className="bg-gradient-to-r from-cultivo-600 to-lima-500 p-6 text-white flex items-center justify-between">
+          <div className="flex items-center space-x-3">
+            <div className="p-2 bg-white bg-opacity-20 rounded-lg">
+              <Snowflake className="h-6 w-6 text-white" />
             </div>
-            <button
-              onClick={onClose}
-              className="text-white hover:text-gray-200 text-2xl font-bold"
-            >
-              ×
-            </button>
+            <div>
+              <h2 className="text-xl font-bold">Inventario de Cámaras</h2>
+              <p className="text-cultivo-100 text-sm">Análisis consolidado y por cámara</p>
+            </div>
           </div>
-          
-          {/* Navegación de vistas */}
-          <div className="flex space-x-4 mt-4">
-            <button
-              onClick={() => setVistaActual('consolidado')}
-              className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                vistaActual === 'consolidado' 
-                  ? 'bg-white text-blue-600' 
-                  : 'bg-blue-700 text-white hover:bg-blue-800'
-              }`}
-            >
-              <BarChart3 className="w-4 h-4 inline mr-2" />
-              Reporte Consolidado
-            </button>
-            <button
-              onClick={() => setVistaActual('camaras')}
-              className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                vistaActual === 'camaras' 
-                  ? 'bg-white text-blue-600' 
-                  : 'bg-blue-700 text-white hover:bg-blue-800'
-              }`}
-            >
-              <Snowflake className="w-4 h-4 inline mr-2" />
-              Inventario Cámaras
-            </button>
-            <button
-              onClick={() => setVistaActual('estados')}
-              className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                vistaActual === 'estados' 
-                  ? 'bg-white text-blue-600' 
-                  : 'bg-blue-700 text-white hover:bg-blue-800'
-              }`}
-            >
-              <Package className="w-4 h-4 inline mr-2" />
-              Por Estado
-            </button>
+          <button
+            onClick={onClose}
+            className="p-2 hover:bg-white hover:bg-opacity-20 rounded-lg transition-colors"
+            aria-label="Cerrar"
+            title="Cerrar"
+          >
+            <X className="h-5 w-5 text-white" />
+          </button>
+        </div>
+
+        {/* Navegación de vistas */}
+        <div className="px-6 pt-4">
+          <div className="flex space-x-2">
+            {[
+              { key: 'consolidado', label: 'Consolidado', Icon: BarChart3 },
+              { key: 'camaras', label: 'Cámaras', Icon: Snowflake },
+              { key: 'estados', label: 'Por Estado', Icon: Package },
+            ].map(({ key, label, Icon }) => (
+              <button
+                key={key}
+                onClick={() => setVistaActual(key as any)}
+                className={`px-4 py-2 rounded-lg font-medium transition-colors flex items-center space-x-2 ${
+                  vistaActual === key 
+                    ? 'bg-white text-cultivo-600' 
+                    : 'bg-cultivo-600 text-white hover:bg-cultivo-700'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{label}</span>
+              </button>
+            ))}
           </div>
         </div>
 
@@ -341,45 +352,83 @@ export default function ReportesInventario({ onClose }: ReportesInventarioProps)
                     </div>
                   </div>
 
-                  {/* Lotes en Cámara */}
+                  {/* Pallets en Cámara */}
                   <div className="bg-white rounded-lg border border-gray-200 p-6">
                     <h4 className="text-lg font-semibold text-gray-800 mb-4 flex items-center">
                       <Package className="w-5 h-5 mr-2 text-orange-500" />
-                      Lotes Almacenados ({inventarioCamara.lotes_almacenados.length})
+                      Pallets Almacenados ({inventarioCamara.pallets_almacenados.length})
                     </h4>
                     <div className="overflow-x-auto">
                       <table className="min-w-full table-auto">
                         <thead>
                           <tr className="bg-gray-50">
+                            <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">Pallet</th>
                             <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">Lote</th>
-                            <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">Cultivo/Variedad</th>
                             <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">Peso</th>
+                            <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">Cajas</th>
                             <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">Días en Cámara</th>
-                            <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">Estado Calidad</th>
                             <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">Temp. Objetivo</th>
+                            <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">Estado</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-200">
-                          {inventarioCamara.lotes_almacenados.map((lote) => (
-                            <tr key={lote.lote_id} className="hover:bg-gray-50">
-                              <td className="px-4 py-2 text-sm text-gray-900 font-medium">{lote.lote_id}</td>
-                              <td className="px-4 py-2 text-sm text-gray-700">
-                                {lote.cultivo} - {lote.variedad}
-                              </td>
-                              <td className="px-4 py-2 text-sm text-gray-700">{formatearPeso(lote.peso_kg)}</td>
-                              <td className="px-4 py-2 text-sm text-gray-700">{lote.dias_en_camara} días</td>
-                              <td className="px-4 py-2">
-                                <span className={`px-2 py-1 rounded text-xs font-medium ${obtenerColorCalidad(lote.estado_calidad)}`}>
-                                  {lote.estado_calidad.replace('_', ' ')}
-                                </span>
-                              </td>
-                              <td className="px-4 py-2 text-sm text-gray-700">{lote.temperatura_objetivo.toFixed(1)}°C</td>
+                          {inventarioCamara.pallets_almacenados.map((pallet) => (
+                            <tr key={pallet.pallet_id} className="hover:bg-gray-50">
+                              <td className="px-4 py-2 text-sm text-gray-900 font-medium">{pallet.pallet_id}</td>
+                              <td className="px-4 py-2 text-sm text-gray-700">{pallet.lote_id}</td>
+                              <td className="px-4 py-2 text-sm text-gray-700">{formatearPeso(pallet.peso_bruto_kg)}</td>
+                              <td className="px-4 py-2 text-sm text-gray-700">{pallet.cantidad_cajas}</td>
+                              <td className="px-4 py-2 text-sm text-gray-700">{pallet.dias_en_camara} días</td>
+                              <td className="px-4 py-2 text-sm text-gray-700">{(pallet.temperatura_objetivo ?? 0).toFixed(1)}°C</td>
+                  <td className="px-4 py-2 text-sm text-gray-700">{renderEstadoPallet(pallet.estado_pallet)}</td>
                             </tr>
                           ))}
                         </tbody>
                       </table>
                     </div>
                   </div>
+
+                  {/* Lotes agregados por compatibilidad (si aplica) */}
+                  {inventarioCamara.lotes_almacenados && inventarioCamara.lotes_almacenados.length > 0 && (
+                    <div className="bg-white rounded-lg border border-gray-200 p-6">
+                      <h4 className="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                        <Package className="w-5 h-5 mr-2 text-orange-500" />
+                        Lotes (agrupado) ({inventarioCamara.lotes_almacenados?.length || 0})
+                      </h4>
+                      <div className="overflow-x-auto">
+                        <table className="min-w-full table-auto">
+                          <thead>
+                            <tr className="bg-gray-50">
+                              <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">Lote</th>
+                              <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">Cultivo/Variedad</th>
+                              <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">Peso</th>
+                              <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">Días en Cámara</th>
+                              <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">Estado Calidad</th>
+                              <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">Temp. Objetivo</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-gray-200">
+                            {inventarioCamara.lotes_almacenados?.map((lote) => (
+                              <tr key={lote.lote_id} className="hover:bg-gray-50">
+                                <td className="px-4 py-2 text-sm text-gray-900 font-medium">{lote.lote_id}</td>
+                                <td className="px-4 py-2 text-sm text-gray-700">
+                                  {lote.cultivo} - {lote.variedad}
+                                </td>
+                                <td className="px-4 py-2 text-sm text-gray-700">{formatearPeso(lote.peso_kg)}</td>
+                                <td className="px-4 py-2 text-sm text-gray-700">{lote.dias_en_camara} días</td>
+                                <td className="px-4 py-2">
+                                  <span className={`px-2 py-1 rounded text-xs font-medium ${obtenerColorCalidad(lote.estado_calidad)}`}>
+                                    {lote.estado_calidad.replace('_', ' ')}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-2 text-sm text-gray-700">{lote.temperatura_objetivo.toFixed(1)}°C</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

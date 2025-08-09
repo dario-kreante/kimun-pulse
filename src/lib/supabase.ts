@@ -980,33 +980,51 @@ export const camarasService = {
 
   // Obtener inventario de una cámara
   async obtenerInventarioCamara(camaraId: string) {
-    const { data, error } = await (supabase as any)
-      .rpc('obtener_inventario_camara', { p_camara_id: camaraId })
-    
-    if (error) throw error
-    return data
+    // Post-refactor: usar vistas basadas en pallets
+    const { data: resumen, error: resumenError } = await (supabase as any)
+      .from('v_inventario_camaras')
+      .select('*')
+      .eq('camara_id', camaraId)
+      .single()
+
+    if (resumenError) throw resumenError
+
+    const { data: detalle, error: detalleError } = await (supabase as any)
+      .from('v_detalle_inventario_camara')
+      .select('*')
+      .eq('camara_id', camaraId)
+
+    if (detalleError) throw detalleError
+
+    return {
+      resumen,
+      detalle
+    }
   },
 
   // Obtener información de lote en cámara
   async obtenerInfoLoteEnCamara(loteId: string) {
+    // Post-refactor: usar vista de detalle de pallets en cámara y agrupar por lote
     const { data, error } = await (supabase as any)
-      .from('lotes_en_camara')
-      .select(`
-        *,
-        camara:camaras_frigorificas(id, nombre)
-      `)
+      .from('v_detalle_inventario_camara')
+      .select('*')
       .eq('lote_id', loteId)
-      .eq('activo', true)
-      .is('fecha_salida', null)
-      .single()
-    
-    if (error && error.code !== 'PGRST116') throw error
-    return data ? {
-      camara_id: (data as any).camara_id,
-      camara_nombre: (data as any).camara?.nombre,
-      lote: data,
-      inventario_completo: await this.obtenerInventarioCamara((data as any).camara_id)
-    } : null
+
+    if (error) throw error
+
+    if (!data || data.length === 0) return null
+
+    const fila = data[0]
+    return {
+      camara_id: fila.camara_id,
+      camara_nombre: fila.camara_nombre,
+      lote: {
+        lote_id: fila.lote_id,
+        fecha_ingreso: fila.fecha_ingreso,
+        temperatura_objetivo: fila.temperatura_objetivo
+      },
+      inventario_completo: await this.obtenerInventarioCamara(fila.camara_id)
+    }
   },
 
   // Obtener métricas de eficiencia

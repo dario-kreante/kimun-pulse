@@ -8,6 +8,7 @@ import {
   FiltrosInventario,
   AlertaCamara,
   LoteEnCamara,
+  PalletEnCamara,
   MetricasEficienciaCamara
 } from '../types/inventario'
 import { EstadoLote } from '../types/database'
@@ -96,15 +97,131 @@ class InventarioService {
   // Obtener inventario de una cámara específica
   async obtenerInventarioCamara(camaraId: string): Promise<InventarioCamara> {
     try {
-      // 1. Intentar usar función de Supabase
-      const { data, error } = await supabase
-        .rpc('obtener_inventario_camara' as any, { p_camara_id: camaraId })
-      
-      if (!error && data) {
-        return data
+      // 1) Obtener resumen de inventario desde la vista (post-refactor pallets)
+      const { data: resumen, error: resumenError } = await (supabase as any)
+        .from('v_inventario_camaras')
+        .select('*')
+        .eq('camara_id', camaraId)
+        .single()
+
+      if (resumenError) throw resumenError
+
+      // 2) Obtener detalle de pallets activos en la cámara
+      const { data: detallePallets, error: detalleError } = await (supabase as any)
+        .from('v_detalle_inventario_camara')
+        .select('*')
+        .eq('camara_id', camaraId)
+
+      if (detalleError) throw detalleError
+
+      // 3) Mapear a una lista por LOTE para mantener compatibilidad con la UI actual
+      const loteIds = Array.from(new Set((detallePallets || []).map((d: any) => d.lote_id)))
+
+      // Traer info de cultivo/variedad desde la vista completa de lotes
+      let lotesInfo: Record<string, { cultivo: string; variedad: string }> = {}
+      if (loteIds.length > 0) {
+        const { data: lotesMeta, error: lotesMetaError } = await (supabase as any)
+          .from('v_lotes_completos')
+          .select('id, cultivo, variedad')
+          .in('id', loteIds)
+
+        if (!lotesMetaError && lotesMeta) {
+          lotesInfo = (lotesMeta as any[]).reduce((acc, l) => {
+            acc[l.id] = { cultivo: l.cultivo || '', variedad: l.variedad || '' }
+            return acc
+          }, {} as Record<string, { cultivo: string; variedad: string }>)
+        }
       }
+
+      const lotesAgrupados: Record<string, LoteEnCamara> = {}
+      const pallets: PalletEnCamara[] = []
+      ;(detallePallets || []).forEach((row: any) => {
+        // Pallets a nivel detalle
+        pallets.push({
+          pallet_id: row.pallet_id,
+          lote_id: row.lote_id,
+          estado_pallet: row.estado_pallet,
+          peso_bruto_kg: Number(row.peso_bruto_kg || 0),
+          cantidad_cajas: Number(row.cantidad_cajas || 0),
+          tipo_caja: row.tipo_caja,
+          fecha_ingreso: row.fecha_ingreso,
+          dias_en_camara: Number(row.dias_en_camara || 0),
+          temperatura_objetivo: Number(row.temperatura_objetivo || 0)
+        })
+
+        const existente = lotesAgrupados[row.lote_id]
+        const cultivo = lotesInfo[row.lote_id]?.cultivo || ''
+        const variedad = lotesInfo[row.lote_id]?.variedad || ''
+
+        if (!existente) {
+          lotesAgrupados[row.lote_id] = {
+            lote_id: row.lote_id,
+            cultivo,
+            variedad,
+            peso_kg: Number(row.peso_bruto_kg || 0),
+            fecha_ingreso: row.fecha_ingreso,
+            dias_en_camara: Number(row.dias_en_camara || 0),
+            temperatura_ingreso: Number(row.temperatura_ingreso || 0),
+            temperatura_objetivo: Number(row.temperatura_objetivo || 0),
+            estado_calidad: 'bueno'
+          }
+        } else {
+          existente.peso_kg += Number(row.peso_bruto_kg || 0)
+          // Mantener la menor fecha de ingreso (más antigua)
+          if (row.fecha_ingreso && row.fecha_ingreso < existente.fecha_ingreso) {
+            existente.fecha_ingreso = row.fecha_ingreso
+          }
+          // Usar el mayor número de días en cámara
+          existente.dias_en_camara = Math.max(existente.dias_en_camara, Number(row.dias_en_camara || 0))
+          // Promediar temperatura objetivo si hay múltiples
+          const tActual = existente.temperatura_objetivo || 0
+          const tNueva = Number(row.temperatura_objetivo || 0)
+          existente.temperatura_objetivo = Number(((tActual + tNueva) / 2).toFixed(2))
+        }
+      })
+
+      // 4) Obtener alertas activas reales (si la tabla existe); si falla, continuar con []
+      let alertas: any[] = []
+      try {
+        const resp = await (supabase as any)
+          .from('alertas_camaras')
+          .select('id, tipo, nivel, mensaje, created_at')
+          .eq('camara_id', camaraId)
+          .eq('resuelto', false)
+          .order('created_at', { ascending: false })
+
+        if (!resp.error && resp.data) {
+          alertas = resp.data as any[]
+        }
+      } catch (_) {
+        alertas = []
+      }
+
+      // 5) Construir respuesta compatible con InventarioCamara
+      const pesoTotal = Number(resumen?.peso_actual_kg || 0)
+      const inventario: InventarioCamara = {
+        camara_id: resumen.camara_id,
+        camara_nombre: resumen.camara_nombre || camaraId,
+        lotes_almacenados: Object.values(lotesAgrupados),
+        pallets_almacenados: pallets,
+        peso_total_actual_kg: pesoTotal,
+        capacidad_utilizada_porcentaje: Number(resumen.capacidad_utilizada_porcentaje || 0),
+        temperatura_actual: Number(resumen.temperatura_actual || 0),
+        humedad_actual: Number(resumen.humedad_actual || 0),
+        fecha_actualizacion: resumen.fecha_actualizacion || new Date().toISOString(),
+        alertas_activas: (alertas || []).map((a: any) => ({
+          id: a.id,
+          tipo: a.tipo,
+          nivel: a.nivel,
+          mensaje: a.mensaje,
+          fecha_creacion: a.created_at,
+          resuelto: false
+        })) as AlertaCamara[]
+      }
+
+      return inventario
     } catch (error) {
-      console.warn('Función obtener_inventario_camara no disponible, usando datos mock')
+      console.warn('Inventario por vista no disponible, usando datos mock')
     }
     
     // 2. Fallback: generar datos mock
@@ -124,6 +241,7 @@ class InventarioService {
       camara_id: camaraId,
       camara_nombre: camara.nombre,
       lotes_almacenados: lotesEnCamara,
+      pallets_almacenados: [],
       peso_total_actual_kg: pesoTotal,
       capacidad_utilizada_porcentaje: Math.round(capacidadUtilizada * 100) / 100,
       temperatura_actual: this.generarTemperaturaActual(camara),

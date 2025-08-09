@@ -23,7 +23,10 @@ export interface CamaraFrigorifica {
 export interface InventarioCamara {
   camara_id: string
   camara_nombre: string
-  lotes_almacenados: LoteEnCamara[]
+  // Deprecated: kept for backward compatibility in some views
+  lotes_almacenados?: LoteEnCamara[]
+  // New: inventory is tracked at pallet level per SAG best practices
+  pallets_almacenados: PalletEnCamara[]
   peso_total_actual_kg: number
   capacidad_utilizada_porcentaje: number
   temperatura_actual: number
@@ -44,6 +47,19 @@ export interface LoteEnCamara {
   temperatura_objetivo: number
   estado_calidad: 'optimo' | 'bueno' | 'en_observacion' | 'critico'
   fecha_vencimiento_estimado?: string
+}
+
+// Pallet inside a cold room (Chile SAG context)
+export interface PalletEnCamara {
+  pallet_id: string
+  lote_id: string
+  estado_pallet: string
+  peso_bruto_kg: number
+  cantidad_cajas: number
+  tipo_caja?: string
+  fecha_ingreso: string
+  dias_en_camara: number
+  temperatura_objetivo?: number
 }
 
 // Alertas de cámara

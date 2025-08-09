@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { X, Package, Activity, AlertCircle, CheckCircle, Info, Printer } from 'lucide-react'
+import { X, Package, Activity, AlertCircle, CheckCircle, Info, Printer, Snowflake } from 'lucide-react'
 import { palletsService, eventosService } from '../lib/supabase'
 import TrazabilidadTimeline from './TrazabilidadTimeline'
 import ModalImprimirEtiquetas from './ModalImprimirEtiquetas'
@@ -24,7 +24,7 @@ export default function DetallesLote({ lote, onClose }: DetallesLoteProps) {
   const [pallets, setPallets] = useState<any[]>([])
   const [loadingPallets, setLoadingPallets] = useState(false)
   const [mostrarVistaRapida, setMostrarVistaRapida] = useState(false)
-  const { modalImprimir, setModalImprimir } = useUI();
+  const { modalImprimir, setModalImprimir, setModalAgregarEvento } = useUI();
 
   // DEBUG: Log del lote al abrir el modal
   console.log('--- RENDER DetallesLote ---', {
@@ -318,6 +318,45 @@ export default function DetallesLote({ lote, onClose }: DetallesLoteProps) {
                               ))}
                             </div>
                         </div>
+                        <div className="mt-4 flex flex-col gap-2">
+                          <button
+                            onClick={e => {
+                              e.stopPropagation();
+                              setModalAgregarEvento({
+                                open: true,
+                                loteId: lote.id,
+                                loteActual: lote,
+                                formData: {
+                                  tipoEventoSeleccionado: 'Enfriado',
+                                  step: 'describir'
+                                },
+                                eventoParaPallet: { codigo: pallet.codigo_pallet, tipoEvento: 'Enfriado' }
+                              });
+                            }}
+                            className="w-full flex items-center justify-center space-x-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                          >
+                            <Snowflake className="h-5 w-5" />
+                            <span>Registrar Enfriado</span>
+                          </button>
+                          <button
+                            onClick={e => {
+                              e.stopPropagation();
+                              setModalAgregarEvento({
+                                open: true,
+                                loteId: lote.id,
+                                loteActual: lote,
+                                formData: {
+                                  tipoEventoSeleccionado: 'Despacho',
+                                  step: 'describir'
+                                },
+                                eventoParaPallet: { codigo: pallet.codigo_pallet, tipoEvento: 'Despacho' }
+                              });
+                            }}
+                            className="w-full flex items-center justify-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                          >
+                            <span>Registrar Despacho</span>
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -401,8 +440,38 @@ export default function DetallesLote({ lote, onClose }: DetallesLoteProps) {
                       </div>
                     </div>
                   </div>
+                  <button
+                    onClick={() => setModalAgregarEvento({
+                      open: true,
+                      loteId: lote.id,
+                      loteActual: lote,
+                      formData: {
+                        tipoEventoSeleccionado: getSiguienteAccionSugerida() || '',
+                        step: 'describir'
+                      }
+                    })}
+                    className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                  >
+                    Registrar {getSiguienteAccionSugerida()}
+                  </button>
                 </div>
               )}
+              {/* Agregar botón para abrir el modal de eventos de forma global */}
+              {/* (puedes ubicarlo donde corresponda en el flujo de acciones del lote) */}
+              {/* Ejemplo: */}
+              {/* {getSiguienteAccionSugerida() && (
+                <button
+                  onClick={() => setModalAgregarEvento({
+                    open: true,
+                    loteId: lote?.id || '',
+                    loteActual: lote,
+                    formData: {},
+                  })}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                >
+                  Registrar Evento
+                </button>
+              )} */}
             </>
           )}
 
